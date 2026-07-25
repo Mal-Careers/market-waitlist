@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
 import { waitlistSchema, getContactType } from '@/lib/validations';
-import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { createClient, isSupabaseConfigured } from '@/lib/supabaseServer';
 import { insertFallbackRecord, getFallbackWaitlistStats } from '@/lib/db-fallback';
 
 export async function POST(request: NextRequest) {
@@ -40,7 +41,10 @@ export async function POST(request: NextRequest) {
     // ------------------------------------------------------------------------
     // Case 1: Supabase Database Available
     // ------------------------------------------------------------------------
-    if (isSupabaseConfigured && supabase) {
+    if (isSupabaseConfigured()) {
+      const cookieStore = await cookies();
+      const supabase = createClient(cookieStore);
+
       // 1. Check for existing registration with same contact
       const { data: existingEntry, error: checkError } = await supabase
         .from('waitlist_entries')
@@ -56,14 +60,15 @@ export async function POST(request: NextRequest) {
         // Calculate position based on creation date
         const { count: earlierCount } = await supabase
           .from('waitlist_entries')
-          .select('id', { count: 'exact', head: true })
+          .select('id', { count: 'exact' })
           .lte('created_at', existingEntry.created_at);
 
         const { count: totalCount } = await supabase
           .from('waitlist_entries')
-          .select('id', { count: 'exact', head: true });
+          .select('id', { count: 'exact' });
 
-        const position = (earlierCount || 1);
+        const position = earlierCount || 1;
+        const total = totalCount || position;
 
         return NextResponse.json({
           success: true,
@@ -74,7 +79,7 @@ export async function POST(request: NextRequest) {
             fullName,
             contact,
             position,
-            totalCount: totalCount || position,
+            totalCount: total,
             referralCode: `MAL-${String(position).padStart(4, '0')}`,
             mode: 'supabase'
           }
@@ -103,18 +108,22 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             success: false,
-            error: 'Failed to record waitlist entry in database. ' + insertError.message
+            error: 'Failed to record waitlist entry in database: ' + insertError.message
           },
           { status: 500 }
         );
       }
 
       // 3. Count total entries for queue position
-      const { count: totalCount } = await supabase
+      const { count: totalCount, error: countError } = await supabase
         .from('waitlist_entries')
-        .select('id', { count: 'exact', head: true });
+        .select('id', { count: 'exact' });
 
-      const position = totalCount || 1;
+      if (countError) {
+        console.error('Supabase count error post-insert:', countError);
+      }
+
+      const total = typeof totalCount === 'number' ? totalCount : 1;
 
       return NextResponse.json({
         success: true,
@@ -124,9 +133,9 @@ export async function POST(request: NextRequest) {
           id: inserted.id,
           fullName,
           contact,
-          position,
-          totalCount: position,
-          referralCode: `MAL-${String(position).padStart(4, '0')}`,
+          position: total,
+          totalCount: total,
+          referralCode: `MAL-${String(total).padStart(4, '0')}`,
           mode: 'supabase'
         }
       });
@@ -153,9 +162,9 @@ export async function POST(request: NextRequest) {
         id: result.record.id,
         fullName: result.record.full_name,
         contact: result.record.contact,
-        position: result.position + 140, // Base offset for realistic demo stats
-        totalCount: result.totalCount + 140,
-        referralCode: `MAL-${String(result.position + 140).padStart(4, '0')}`,
+        position: result.position,
+        totalCount: result.totalCount,
+        referralCode: `MAL-${String(result.position).padStart(4, '0')}`,
         mode: 'fallback'
       }
     });
@@ -175,14 +184,20 @@ export async function POST(request: NextRequest) {
 
 export async function GET() {
   try {
-    if (isSupabaseConfigured && supabase) {
+    if (isSupabaseConfigured()) {
+      const cookieStore = await cookies();
+      const supabase = createClient(cookieStore);
       const { count, error } = await supabase
         .from('waitlist_entries')
-        .select('id', { count: 'exact', head: true });
+        .select('id', { count: 'exact' });
+
+      if (error) {
+        console.error('Supabase GET count error:', error);
+      }
 
       if (!error && typeof count === 'number') {
         return NextResponse.json({
-          totalCount: count + 250, // Base seed + live entries
+          totalCount: count,
           mode: 'supabase'
         });
       }
@@ -190,11 +205,11 @@ export async function GET() {
 
     const fallbackStats = await getFallbackWaitlistStats();
     return NextResponse.json({
-      totalCount: fallbackStats.totalCount + 250,
+      totalCount: fallbackStats.totalCount,
       mode: 'fallback'
     });
   } catch (error) {
-    console.error('Waitlist GET stats error:', error);
-    return NextResponse.json({ totalCount: 254, mode: 'fallback' });
+    console.error('Waitlist GET stats exception:', error);
+    return NextResponse.json({ totalCount: 0, mode: 'fallback' });
   }
 }

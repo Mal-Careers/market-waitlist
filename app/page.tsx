@@ -40,7 +40,7 @@ export default function WaitlistPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [successData, setSuccessData] = useState<SuccessData | null>(null);
-  const [totalCount, setTotalCount] = useState(254);
+  const [totalCount, setTotalCount] = useState(0);
   const [copied, setCopied] = useState(false);
   const [shareUrl, setShareUrl] = useState('https://waitlist.malcredit.ph');
 
@@ -54,7 +54,7 @@ export default function WaitlistPage() {
         const res = await fetch('/api/waitlist');
         if (res.ok) {
           const data = await res.json();
-          if (data.totalCount) {
+          if (typeof data.totalCount === 'number') {
             setTotalCount(data.totalCount);
           }
         }
