@@ -104,7 +104,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
       <head>
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <script
@@ -112,7 +112,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdData) }}
         />
       </head>
-      <body className="bg-[#090d16] text-gray-100 antialiased selection:bg-emerald-500 selection:text-slate-950">
+      <body className="bg-[#090d16] text-gray-100 antialiased selection:bg-emerald-500 selection:text-slate-950" suppressHydrationWarning>
         {children}
       </body>
     </html>

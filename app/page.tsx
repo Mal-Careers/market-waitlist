@@ -42,9 +42,13 @@ export default function WaitlistPage() {
   const [successData, setSuccessData] = useState<SuccessData | null>(null);
   const [totalCount, setTotalCount] = useState(254);
   const [copied, setCopied] = useState(false);
+  const [shareUrl, setShareUrl] = useState('https://waitlist.malcredit.ph');
 
-  // Fetch initial total count on mount
+  // Fetch initial total count on mount and set location URL
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setShareUrl(window.location.href);
+    }
     async function fetchStats() {
       try {
         const res = await fetch('/api/waitlist');
@@ -130,8 +134,6 @@ export default function WaitlistPage() {
       setIsSubmitting(false);
     }
   };
-
-  const shareUrl = typeof window !== 'undefined' ? window.location.href : 'https://waitlist.malcredit.ph';
 
   const copyReferralLink = () => {
     const link = `${shareUrl}?ref=${successData?.referralCode || 'EARLY'}`;
