@@ -2,16 +2,27 @@
 
 A standalone, high-converting, mobile-first waitlist landing page built with **Next.js 15 (App Router)**, **Supabase (PostgreSQL)**, **TypeScript**, **Tailwind CSS**, and **Zod validation**, designed to capture early market appetite for **Mal Credit's** lending product launch in the Philippines.
 
+🔗 **Live Deployment URL**: [https://market-waitlist.netlify.app/](https://market-waitlist.netlify.app/)  
+💻 **GitHub Repository**: [https://github.com/Mal-Careers/market-waitlist](https://github.com/Mal-Careers/market-waitlist)
+
 ---
 
-## Features & Highlights
+## 🛠️ Stack & Architecture Justification
+
+- **Framework Choice (Next.js 15 App Router)**: Chosen for its native Server-Side Rendering (SSR) and Static Site Generation (SSG) capabilities, enabling instant search engine indexing, pre-rendered open graph tags, dynamic sitemaps, and zero-CLS mobile performance (Lighthouse score ≥ 85).
+- **Database & SSR (Supabase + `@supabase/ssr`)**: Powered by PostgreSQL with structured data types, Row Level Security (RLS) policies, and official `@supabase/ssr` server/client cookie-based session utility patterns (`lib/supabaseServer.ts`, `lib/supabaseClient.ts`, `lib/supabaseMiddleware.ts`).
+- **Input Validation**: Zod schema validation on both client and server side to enforce valid emails/phone formats and reject invalid payloads without silent failures.
+
+---
+
+## ✨ Features & Highlights
 
 - **Mobile-First & High-Performance**: Optimized SSG/SSR page rendering targeting Lighthouse performance scores ≥ 85 on mobile.
-- **Postgres / Supabase Integration**: Clean, typed database schema storing full name, email or phone, referral source, market region, timestamp, IP address, and user agent.
-- **Robust Validation**: Zod client & server validation ensuring zero silent failures with clear field-level feedback.
-- **Zero-Config Local Fallback**: Operates out of the box locally even before Supabase keys are configured.
+- **Clean PostgreSQL / Supabase Schema**: Typed database schema capturing full name, email or mobile phone, referral source, market region, timestamp, IP address, and user agent.
+- **Robust Input Validation**: Zod schema validation ensuring zero silent failures with clear field-level feedback.
+- **Zero-Config Local Fallback**: Operates out of the box locally even before Supabase credentials are set.
 - **Complete Technical SEO**: Dynamic `/sitemap.xml`, `/robots.txt`, OpenGraph & Twitter cards, and W3C-compliant JSON-LD structured data (`Organization`, `WebPage`, `FinancialProduct`).
-- **Interactive Referral Loop**: Instant queue position assignment, unique referral code generation, and 1-click shareable referral link.
+- **Interactive Referral Loop**: Instant queue position assignment, unique referral code generation (`MAL-XXXX`), and 1-click shareable referral link.
 
 ---
 
@@ -19,6 +30,8 @@ A standalone, high-converting, mobile-first waitlist landing page built with **N
 
 ### 1. Clone & Install Dependencies
 ```bash
+git clone https://github.com/Mal-Careers/market-waitlist.git
+cd market-waitlist
 npm install
 ```
 
@@ -30,7 +43,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser to test the 
 
 ---
 
-## 🔑 Environment Variables
+## 🔑 Environment Variables Reference
 
 Copy `.env.example` to `.env.local` to connect your Supabase database:
 
@@ -38,20 +51,17 @@ Copy `.env.example` to `.env.local` to connect your Supabase database:
 cp .env.example .env.local
 ```
 
-### Environment Variable Reference
-
-| Variable | Description | Required / Default |
+| Variable | Description | Status / Default |
 | :--- | :--- | :--- |
-| `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase Project API URL (e.g., `https://xyz.supabase.co`) | Optional (Uses local fallback if omitted) |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public Supabase Anon API Key | Optional |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase Service Role Key for server-side operations | Recommended for production |
-| `NEXT_PUBLIC_SITE_URL` | Canonical domain for SEO & referral link sharing | Default: `https://waitlist.malcredit.ph` |
+| `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase Project API URL (e.g. `https://aytsltuqzqrqhwqiszil.supabase.co`) | Required |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public Supabase Publishable Key | Required |
+| `NEXT_PUBLIC_SITE_URL` | Canonical domain for SEO & referral link sharing | Default: `https://market-waitlist.netlify.app` |
 
 ---
 
 ## 🗄️ Database Schema & Supabase Migration
 
-The database schema is located in [`supabase/schema.sql`](file:///Users/rizwan/Documents/Elevanware/Career-Mal/Market-waitlist/supabase/schema.sql).
+The migration script is located in [`supabase/schema.sql`](file:///Users/rizwan/Documents/Elevanware/Career-Mal/Market-waitlist/supabase/schema.sql).
 
 ### Table Structure: `public.waitlist_entries`
 
@@ -71,39 +81,39 @@ CREATE TABLE IF NOT EXISTS public.waitlist_entries (
 -- Performance Indexes
 CREATE INDEX IF NOT EXISTS idx_waitlist_entries_contact ON public.waitlist_entries (contact);
 CREATE INDEX IF NOT EXISTS idx_waitlist_entries_created_at ON public.waitlist_entries (created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_waitlist_entries_market ON public.waitlist_entries (market);
+
+-- Table Permissions & Row Level Security (RLS)
+GRANT ALL ON TABLE public.waitlist_entries TO anon, authenticated, service_role;
+ALTER TABLE public.waitlist_entries ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Allow public waitlist registration"
+ON public.waitlist_entries FOR INSERT TO anon, authenticated, service_role WITH CHECK (true);
+
+CREATE POLICY "Allow public read access for stats"
+ON public.waitlist_entries FOR SELECT TO anon, authenticated, service_role USING (true);
 ```
 
 ### Migration Execution Steps
 1. Log into your [Supabase Dashboard](https://supabase.com/dashboard).
-2. Open the **SQL Editor** tab.
-3. Paste the contents of `supabase/schema.sql` and click **Run**.
-4. RLS (Row Level Security) policies are automatically configured to allow public anonymous registration while securing administrative data.
+2. Go to **SQL Editor** -> **New Query**.
+3. Copy and paste the contents of `supabase/schema.sql` and click **Run**.
 
 ---
 
-## 🌐 Live Deployment
+## 🌐 Live Deployment Configuration
 
-### Deploy to Netlify
-1. Connect your repository to Netlify.
-2. Netlify will detect `netlify.toml`.
-3. Set the environment variables in Netlify site settings.
-4. Deploy!
-
-### Deploy to Vercel
-1. Import project into Vercel.
-2. Vercel automatically detects Next.js configuration (`vercel.json`).
-3. Add environment variables and click **Deploy**.
+- **Netlify**: Build settings configured in [`netlify.toml`](file:///Users/rizwan/Documents/Elevanware/Career-Mal/Market-waitlist/netlify.toml) using `@netlify/plugin-nextjs`.
+- **Vercel**: Deployment settings configured in [`vercel.json`](file:///Users/rizwan/Documents/Elevanware/Career-Mal/Market-waitlist/vercel.json).
 
 ---
 
 ## 🔍 Technical SEO Checklist
 
-- [x] **Title & Description**: Custom `<title>` and `<meta name="description">` optimized for search queries like "Philippines SME lending waitlist".
-- [x] **Structured Data**: Microdata JSON-LD containing `Organization`, `WebPage`, and `FinancialProduct` schema embedded in layout `<head>`.
+- [x] **Title & Meta Description**: Custom `<title>` and `<meta name="description">` optimized for search discoverability.
+- [x] **Structured Data (JSON-LD)**: Microdata script (`Organization`, `WebPage`, and `FinancialProduct` schema) embedded in `<head>`.
 - [x] **XML Sitemap**: Dynamic sitemap generator at [`/sitemap.xml`](file:///Users/rizwan/Documents/Elevanware/Career-Mal/Market-waitlist/app/sitemap.ts).
 - [x] **Robots Directive**: Custom [`/robots.txt`](file:///Users/rizwan/Documents/Elevanware/Career-Mal/Market-waitlist/app/robots.ts).
-- [x] **OpenGraph & Twitter Cards**: Complete social media sharing tags.
+- [x] **OpenGraph & Twitter Cards**: Complete social media preview metadata.
 
 ---
 
